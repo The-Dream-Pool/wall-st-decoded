@@ -45,3 +45,68 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBox()
 
 // Footer year
 document.querySelectorAll("[data-year]").forEach((el) => { el.textContent = new Date().getFullYear(); });
+
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Headline word-by-word reveal
+document.querySelectorAll("[data-split]").forEach((h) => {
+  if (reduced) return;
+  let i = 0;
+  const wrap = (node) => {
+    const w = document.createElement("span");
+    w.className = "word";
+    w.style.animationDelay = (0.15 + i++ * 0.07) + "s";
+    return w;
+  };
+  [...h.childNodes].forEach((n) => {
+    if (n.nodeType === 3) {
+      const frag = document.createDocumentFragment();
+      n.textContent.split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(" ")); return; }
+        const w = wrap(); w.textContent = part; frag.appendChild(w);
+      });
+      h.replaceChild(frag, n);
+    } else if (n.nodeType === 1) {
+      const w = wrap(); h.replaceChild(w, n); w.appendChild(n);
+    }
+  });
+});
+
+// Count-up stats
+const counters = document.querySelectorAll("[data-count]");
+const runCount = (el) => {
+  const end = +el.dataset.count, suffix = el.dataset.suffix || "", dur = 1600, t0 = performance.now();
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(end * e).toLocaleString() + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+if (reduced || !("IntersectionObserver" in window)) {
+  counters.forEach((el) => { el.textContent = (+el.dataset.count).toLocaleString() + (el.dataset.suffix || ""); });
+} else {
+  const co = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { runCount(e.target); co.unobserve(e.target); } }), { threshold: 0.6 });
+  counters.forEach((el) => co.observe(el));
+}
+
+// Cursor spotlight on feature cards
+document.querySelectorAll(".feature").forEach((card) => {
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    card.style.setProperty("--my", (e.clientY - r.top) + "px");
+  });
+});
+
+// Scroll progress bar
+const bar = document.createElement("div");
+bar.className = "progress";
+document.body.appendChild(bar);
+const onScroll = () => {
+  const h = document.documentElement.scrollHeight - innerHeight;
+  bar.style.transform = "scaleX(" + (h > 0 ? scrollY / h : 0) + ")";
+};
+addEventListener("scroll", onScroll, { passive: true });
+onScroll();
